@@ -15,6 +15,8 @@ union header {
 };
 typedef union header header_t;
 
+static header_t *head, *tail;
+
 static size_t round_16(size_t sz)
 {
 	size_t align = _Alignof(max_align_t);
@@ -49,6 +51,14 @@ void *ealloc(size_t sz)
 	header->s.size = sz;
 	header->s.is_free = 0;
 	header->s.next = NULL;
+
+	if (!head) {
+		head = header;
+		tail = head;
+	} else {
+		tail->s.next = header;
+		tail = header;
+	}
 
 	return (void *)(header + 1);
 }
