@@ -41,14 +41,15 @@ void *ealloc(size_t sz)
 
 	header_t *header;
 
-	size_t tot_sz = sizeof(header_t) + round_16(sz);
+	size_t rounded_sz = round_16(sz);
+	size_t tot_sz = sizeof(header_t) + rounded_sz;
 
 	header = (header_t *)sbrk(tot_sz);
 	if (header == (void *)-1) {
 		return NULL;
 	}
 
-	header->s.size = sz;
+	header->s.size = rounded_sz;
 	header->s.is_free = 0;
 	header->s.next = NULL;
 
