@@ -66,6 +66,10 @@ static void test_free(void)
 	memset(p, 0xff, 10);
 	efree(p);
 
+	char *q = ealloc(10);
+	assert(q == p);
+	efree(q);
+
 	printf("free: ok\n");
 }
 

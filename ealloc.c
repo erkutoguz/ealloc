@@ -28,6 +28,18 @@ static size_t round_16(size_t sz)
 	return sz + (align - remain);
 }
 
+static header_t *first_fit(size_t rounded_sz)
+{
+	header_t *curr = head;
+	while (curr) {
+		if (curr->s.is_free && curr->s.size >= rounded_sz) {
+			return curr;
+		}
+		curr = curr->s.next;
+	}
+	return NULL;
+}
+
 void *ealloc(size_t sz)
 {
 	if (!sz) {
@@ -42,6 +54,13 @@ void *ealloc(size_t sz)
 	header_t *header;
 
 	size_t rounded_sz = round_16(sz);
+
+	header = first_fit(rounded_sz);
+	if (header) {
+		header->s.is_free = 0;
+		return (void *)(header + 1);
+	}
+
 	size_t tot_sz = sizeof(header_t) + rounded_sz;
 
 	header = (header_t *)sbrk(tot_sz);
