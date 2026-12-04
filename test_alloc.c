@@ -1,0 +1,67 @@
+#include "ealloc.h"
+
+#include <assert.h>
+#include <errno.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+static void test_zero(void)
+{
+	assert(ealloc(0) == NULL);
+	printf("zero: ok\n");
+}
+
+static void test_align(void)
+{
+	size_t sizes[] = { 1, 10, 15, 16, 17, 31, 100 };
+	size_t n = sizeof(sizes) / sizeof(sizes[0]);
+
+	for (size_t i = 0; i < n; i++) {
+		void *p = ealloc(sizes[i]);
+		assert(p);
+		assert((uintptr_t)p % _Alignof(max_align_t) == 0);
+	}
+	printf("align: ok\n");
+}
+
+static void test_overlap(void)
+{
+	size_t sizes[] = { 10, 1, 33, 64, 7 };
+	unsigned char *p[5];
+
+	for (int i = 0; i < 5; i++) {
+		p[i] = ealloc(sizes[i]);
+		assert(p[i]);
+		memset(p[i], 0xa0 + i, sizes[i]);
+	}
+
+	for (int i = 0; i < 5; i++) {
+		for (size_t j = 0; j < sizes[i]; j++)
+			assert(p[i][j] == 0xa0 + i);
+	}
+	printf("overlap: ok\n");
+}
+
+static void test_too_big(void)
+{
+	size_t sizes[] = { SIZE_MAX, SIZE_MAX - 20, SIZE_MAX / 2 + 100,
+			   INTPTR_MAX - 46 };
+	size_t n = sizeof(sizes) / sizeof(sizes[0]);
+
+	for (size_t i = 0; i < n; i++) {
+		errno = 0;
+		assert(ealloc(sizes[i]) == NULL);
+		assert(errno == ENOMEM);
+	}
+	printf("too big: ok\n");
+}
+
+int main(void)
+{
+	test_zero();
+	test_align();
+	test_overlap();
+	test_too_big();
+	return 0;
+}
