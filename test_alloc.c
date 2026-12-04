@@ -57,11 +57,24 @@ static void test_too_big(void)
 	printf("too big: ok\n");
 }
 
+static void test_free(void)
+{
+	efree(NULL);
+
+	char *p = ealloc(10);
+	assert(p);
+	memset(p, 0xff, 10);
+	efree(p);
+
+	printf("free: ok\n");
+}
+
 int main(void)
 {
 	test_zero();
 	test_align();
 	test_overlap();
 	test_too_big();
+	test_free();
 	return 0;
 }

@@ -4,5 +4,6 @@
 #include <stddef.h>
 
 void *ealloc(size_t);
+void efree(void *);
 
 #endif

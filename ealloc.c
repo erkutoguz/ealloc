@@ -62,3 +62,12 @@ void *ealloc(size_t sz)
 
 	return (void *)(header + 1);
 }
+
+void efree(void *p)
+{
+	if (p == NULL)
+		return;
+
+	header_t *header = (header_t *)p - 1;
+	header->s.is_free = 1;
+}
