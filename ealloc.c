@@ -40,6 +40,27 @@ static header_t *first_fit(size_t rounded_sz)
 	return NULL;
 }
 
+static void split_block(header_t *header, size_t rounded_sz)
+{
+	size_t old_sz = header->s.size;
+
+	if (old_sz - rounded_sz >= sizeof(header_t) + _Alignof(max_align_t)) {
+		header_t *next = header->s.next;
+		header_t *new = (header_t *)((char *)(header + 1) + rounded_sz);
+
+		header->s.size = rounded_sz;
+		header->s.next = new;
+
+		if (tail == header) {
+			tail = new;
+		}
+
+		new->s.size = old_sz - rounded_sz - sizeof(header_t);
+		new->s.is_free = 1;
+		new->s.next = next;
+	}
+}
+
 void *ealloc(size_t sz)
 {
 	if (!sz) {
@@ -57,6 +78,7 @@ void *ealloc(size_t sz)
 
 	header = first_fit(rounded_sz);
 	if (header) {
+		split_block(header, rounded_sz);
 		header->s.is_free = 0;
 		return (void *)(header + 1);
 	}

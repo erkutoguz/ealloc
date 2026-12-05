@@ -73,6 +73,22 @@ static void test_free(void)
 	printf("free: ok\n");
 }
 
+static void test_split(void)
+{
+	char *big = ealloc(1024);
+	assert(big);
+	efree(big);
+
+	char *a = ealloc(32);
+	char *b = ealloc(32);
+	assert(a == big);
+	assert(b == a + 32 + 32);
+
+	efree(a);
+	efree(b);
+	printf("split: ok\n");
+}
+
 int main(void)
 {
 	test_zero();
@@ -80,5 +96,6 @@ int main(void)
 	test_overlap();
 	test_too_big();
 	test_free();
+	test_split();
 	return 0;
 }
