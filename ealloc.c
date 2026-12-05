@@ -10,6 +10,7 @@ union header {
 		size_t size;
 		unsigned is_free;
 		union header *next;
+		union header *prev;
 	} s;
 	max_align_t _align;
 };
@@ -58,6 +59,10 @@ static void split_block(header_t *header, size_t rounded_sz)
 		new->s.size = old_sz - rounded_sz - sizeof(header_t);
 		new->s.is_free = 1;
 		new->s.next = next;
+		new->s.prev = header;
+		if (next) {
+			next->s.prev = new;
+		}
 	}
 }
 
@@ -68,11 +73,18 @@ static void *block_end(header_t *header)
 
 static void merge_blocks(header_t *header)
 {
+	if (!header->s.is_free)
+		return;
+
 	header_t *next = header->s.next;
 	if (next && block_end(header) == next && next->s.is_free) {
 		header_t *next_next = next->s.next;
 		header->s.size += next->s.size + sizeof(header_t);
 		header->s.next = next_next;
+
+		if (next_next) {
+			next_next->s.prev = header;
+		}
 
 		if (tail == next) {
 			tail = header;
@@ -112,12 +124,14 @@ void *ealloc(size_t sz)
 	header->s.size = rounded_sz;
 	header->s.is_free = 0;
 	header->s.next = NULL;
+	header->s.prev = NULL;
 
 	if (!head) {
 		head = header;
 		tail = head;
 	} else {
 		tail->s.next = header;
+		header->s.prev = tail;
 		tail = header;
 	}
 
@@ -132,4 +146,6 @@ void efree(void *p)
 	header_t *header = (header_t *)p - 1;
 	header->s.is_free = 1;
 	merge_blocks(header);
+	if (header->s.prev)
+		merge_blocks(header->s.prev);
 }

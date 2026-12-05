@@ -75,6 +75,8 @@ static void test_free(void)
 
 static void test_split(void)
 {
+	char *guard = ealloc(1024);
+	assert(guard);
 	char *big = ealloc(1024);
 	assert(big);
 	efree(big);
@@ -91,6 +93,8 @@ static void test_split(void)
 
 static void test_merge(void)
 {
+	char *guard = ealloc(2048);
+	assert(guard);
 	char *a = ealloc(2048);
 	char *b = ealloc(2048);
 	assert(a && b);
@@ -104,6 +108,23 @@ static void test_merge(void)
 	printf("merge: ok\n");
 }
 
+static void test_merge_prev(void)
+{
+	char *guard = ealloc(4096);
+	assert(guard);
+	char *a = ealloc(4096);
+	char *b = ealloc(4096);
+	assert(a && b);
+	efree(a);
+	efree(b);
+
+	char *c = ealloc(4096 + 32 + 4096);
+	assert(c == a);
+
+	efree(c);
+	printf("merge prev: ok\n");
+}
+
 int main(void)
 {
 	test_zero();
@@ -113,5 +134,6 @@ int main(void)
 	test_free();
 	test_split();
 	test_merge();
+	test_merge_prev();
 	return 0;
 }
