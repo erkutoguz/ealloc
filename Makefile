@@ -1,6 +1,6 @@
 CC	= gcc
-CFLAGS	= -std=c11 -O0 -g -Wall -Wextra -Wpedantic -fsanitize=address,undefined
-LDFLAGS	= -fsanitize=address,undefined
+CFLAGS	= -std=c11 -O0 -g -Wall -Wextra -Wpedantic -pthread -fsanitize=address,undefined
+LDFLAGS	= -fsanitize=address,undefined -pthread
 
 SRCS	= ealloc.c test_alloc.c
 OBJS	= $(SRCS:%.c=%.o)

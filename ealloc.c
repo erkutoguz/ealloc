@@ -6,6 +6,7 @@
 #include <unistd.h>
 #include <stdint.h>
 #include <errno.h>
+#include <pthread.h>
 
 #define SHRINK_THOLD 4096
 
@@ -25,6 +26,7 @@ union header {
 typedef union header header_t;
 
 static header_t *head, *tail;
+static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 
 static size_t round_16(size_t sz)
 {
@@ -151,6 +153,7 @@ void *ealloc(size_t sz)
 		return NULL;
 	}
 
+	pthread_mutex_lock(&lock);
 	header_t *header;
 
 	size_t rounded_sz = round_16(sz);
@@ -160,15 +163,17 @@ void *ealloc(size_t sz)
 		split_block(header, rounded_sz);
 		header->s.is_free = 0;
 		header->s.magic = MAGIC_USED;
+		pthread_mutex_unlock(&lock);
 		return (void *)(header + 1);
 	}
 
 	size_t tot_sz = sizeof(header_t) + rounded_sz;
 
 	header = grow_heap(tot_sz);
-	if (!header)
+	if (!header) {
+		pthread_mutex_unlock(&lock);
 		return NULL;
-
+	}
 	header->s.size = rounded_sz;
 	header->s.is_free = 0;
 	header->s.magic = MAGIC_USED;
@@ -184,6 +189,7 @@ void *ealloc(size_t sz)
 		tail = header;
 	}
 
+	pthread_mutex_unlock(&lock);
 	return (void *)(header + 1);
 }
 
@@ -193,6 +199,7 @@ void efree(void *p)
 		return;
 
 	uintptr_t addr = (uintptr_t)p;
+	pthread_mutex_lock(&lock);
 	if (!head || addr < (uintptr_t)(head + 1) ||
 	    addr >= (uintptr_t)block_end(tail) ||
 	    addr % _Alignof(max_align_t) != 0) {
@@ -218,4 +225,5 @@ void efree(void *p)
 	if (header->s.prev)
 		merge_blocks(header->s.prev);
 	shrink();
+	pthread_mutex_unlock(&lock);
 }
