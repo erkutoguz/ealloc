@@ -61,6 +61,25 @@ static void split_block(header_t *header, size_t rounded_sz)
 	}
 }
 
+static void *block_end(header_t *header)
+{
+	return (void *)((char *)(header + 1) + header->s.size);
+}
+
+static void merge_blocks(header_t *header)
+{
+	header_t *next = header->s.next;
+	if (next && block_end(header) == next && next->s.is_free) {
+		header_t *next_next = next->s.next;
+		header->s.size += next->s.size + sizeof(header_t);
+		header->s.next = next_next;
+
+		if (tail == next) {
+			tail = header;
+		}
+	}
+}
+
 void *ealloc(size_t sz)
 {
 	if (!sz) {
@@ -112,4 +131,5 @@ void efree(void *p)
 
 	header_t *header = (header_t *)p - 1;
 	header->s.is_free = 1;
+	merge_blocks(header);
 }

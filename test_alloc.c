@@ -89,6 +89,21 @@ static void test_split(void)
 	printf("split: ok\n");
 }
 
+static void test_merge(void)
+{
+	char *a = ealloc(2048);
+	char *b = ealloc(2048);
+	assert(a && b);
+	efree(b);
+	efree(a);
+
+	char *c = ealloc(2048 + 32 + 2048);
+	assert(c == a);
+
+	efree(c);
+	printf("merge: ok\n");
+}
+
 int main(void)
 {
 	test_zero();
@@ -97,5 +112,6 @@ int main(void)
 	test_too_big();
 	test_free();
 	test_split();
+	test_merge();
 	return 0;
 }
