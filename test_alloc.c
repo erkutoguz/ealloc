@@ -144,6 +144,33 @@ static void test_shrink(void)
 	printf("shrink: ok\n");
 }
 
+static void test_foreign_align(void)
+{
+	sbrk(3);
+	char *a = ealloc(2048);
+	char *b = ealloc(2048);
+	assert(a && b);
+	assert((uintptr_t)a % _Alignof(max_align_t) == 0);
+	assert((uintptr_t)b % _Alignof(max_align_t) == 0);
+	assert(b == a + 2048 + 32);
+
+	efree(b);
+	efree(a);
+	printf("foreign align: ok\n");
+}
+
+static void test_foreign_shrink(void)
+{
+	char *a = ealloc(8192);
+	assert(a);
+	sbrk(16);
+	char *end = sbrk(0);
+
+	efree(a);
+	assert(sbrk(0) == end);
+	printf("foreign shrink: ok\n");
+}
+
 int main(void)
 {
 	test_zero();
@@ -155,5 +182,7 @@ int main(void)
 	test_merge();
 	test_merge_prev();
 	test_shrink();
+	test_foreign_align();
+	test_foreign_shrink();
 	return 0;
 }

@@ -118,13 +118,27 @@ static void shrink(void)
 	}
 }
 
+static header_t *grow_heap(size_t sz)
+{
+	uintptr_t brk = (uintptr_t)sbrk(0);
+	size_t pad = round_16(brk) - brk;
+
+	char *p = sbrk((intptr_t)(pad + sz));
+	if (p == (void *)-1) {
+		return NULL;
+	}
+
+	return (header_t *)(p + pad);
+}
+
 void *ealloc(size_t sz)
 {
 	if (!sz) {
 		return NULL;
 	}
 
-	if (sz > INTPTR_MAX - (sizeof(header_t) + _Alignof(max_align_t) - 1)) {
+	if (sz >
+	    INTPTR_MAX - (sizeof(header_t) + 2 * (_Alignof(max_align_t) - 1))) {
 		errno = ENOMEM;
 		return NULL;
 	}
@@ -142,10 +156,9 @@ void *ealloc(size_t sz)
 
 	size_t tot_sz = sizeof(header_t) + rounded_sz;
 
-	header = (header_t *)sbrk(tot_sz);
-	if (header == (void *)-1) {
+	header = grow_heap(tot_sz);
+	if (!header)
 		return NULL;
-	}
 
 	header->s.size = rounded_sz;
 	header->s.is_free = 0;

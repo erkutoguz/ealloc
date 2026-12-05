@@ -1,5 +1,5 @@
 CC	= gcc
-CFLAGS	= -std=c11 -O0 -g -Wall -Wextra -fsanitize=address,undefined
+CFLAGS	= -std=c11 -O0 -g -Wall -Wextra -Wpedantic -fsanitize=address,undefined
 LDFLAGS	= -fsanitize=address,undefined
 
 SRCS	= ealloc.c test_alloc.c
