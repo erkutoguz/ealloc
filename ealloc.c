@@ -1,16 +1,22 @@
 #define _DEFAULT_SOURCE
 #include "ealloc.h"
 
+#include <stdio.h>
+#include <stdlib.h>
 #include <unistd.h>
 #include <stdint.h>
 #include <errno.h>
 
 #define SHRINK_THOLD 4096
 
+#define MAGIC_FREE 0xDEAD
+#define MAGIC_USED 0xA110CA7E
+
 union header {
 	struct {
 		size_t size;
 		unsigned is_free;
+		unsigned magic;
 		union header *next;
 		union header *prev;
 	} s;
@@ -60,6 +66,7 @@ static void split_block(header_t *header, size_t rounded_sz)
 
 		new->s.size = old_sz - rounded_sz - sizeof(header_t);
 		new->s.is_free = 1;
+		new->s.magic = MAGIC_FREE;
 		new->s.next = next;
 		new->s.prev = header;
 		if (next) {
@@ -82,6 +89,7 @@ static void merge_blocks(header_t *header)
 	if (next && block_end(header) == next && next->s.is_free) {
 		header_t *next_next = next->s.next;
 		header->s.size += next->s.size + sizeof(header_t);
+		next->s.magic = 0;
 		header->s.next = next_next;
 
 		if (next_next) {
@@ -151,6 +159,7 @@ void *ealloc(size_t sz)
 	if (header) {
 		split_block(header, rounded_sz);
 		header->s.is_free = 0;
+		header->s.magic = MAGIC_USED;
 		return (void *)(header + 1);
 	}
 
@@ -162,6 +171,7 @@ void *ealloc(size_t sz)
 
 	header->s.size = rounded_sz;
 	header->s.is_free = 0;
+	header->s.magic = MAGIC_USED;
 	header->s.next = NULL;
 	header->s.prev = NULL;
 
@@ -182,8 +192,28 @@ void efree(void *p)
 	if (p == NULL)
 		return;
 
+	uintptr_t addr = (uintptr_t)p;
+	if (!head || addr < (uintptr_t)(head + 1) ||
+	    addr >= (uintptr_t)block_end(tail) ||
+	    addr % _Alignof(max_align_t) != 0) {
+		fprintf(stderr, "efree: invalid pointer\n");
+		abort();
+	}
+
 	header_t *header = (header_t *)p - 1;
+
+	if (header->s.magic == MAGIC_FREE) {
+		fprintf(stderr, "efree: double free detected\n");
+		abort();
+	}
+
+	if (header->s.magic != MAGIC_USED) {
+		fprintf(stderr, "efree: invalid pointer\n");
+		abort();
+	}
+
 	header->s.is_free = 1;
+	header->s.magic = MAGIC_FREE;
 	merge_blocks(header);
 	if (header->s.prev)
 		merge_blocks(header->s.prev);

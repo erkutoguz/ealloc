@@ -3,10 +3,12 @@
 
 #include <assert.h>
 #include <errno.h>
+#include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
+#include <sys/wait.h>
 
 static void test_zero(void)
 {
@@ -171,6 +173,75 @@ static void test_foreign_shrink(void)
 	printf("foreign shrink: ok\n");
 }
 
+static int aborts(void (*fn)(void))
+{
+	pid_t pid = fork();
+	assert(pid >= 0);
+	if (pid == 0) {
+		close(STDERR_FILENO);
+		fn();
+		_exit(0);
+	}
+
+	int st;
+	waitpid(pid, &st, 0);
+	return WIFSIGNALED(st) && WTERMSIG(st) == SIGABRT;
+}
+
+static void free_twice(void)
+{
+	char *p = ealloc(64);
+	efree(p);
+	efree(p);
+}
+
+static void free_merged(void)
+{
+	char *a = ealloc(64);
+	char *b = ealloc(64);
+	efree(b);
+	efree(a);
+	efree(b);
+}
+
+static void free_inside(void)
+{
+	char *p = ealloc(64);
+	efree(p + 8);
+}
+
+static void free_stack(void)
+{
+	int x;
+	efree(&x);
+}
+
+static void free_shrunk(void)
+{
+	char *p = ealloc(16384);
+	efree(p);
+	efree(p);
+}
+
+static void free_valid(void)
+{
+	char *a = ealloc(64);
+	char *b = ealloc(64);
+	efree(a);
+	efree(b);
+}
+
+static void test_bad_free(void)
+{
+	assert(aborts(free_twice));
+	assert(aborts(free_merged));
+	assert(aborts(free_inside));
+	assert(aborts(free_stack));
+	assert(aborts(free_shrunk));
+	assert(!aborts(free_valid));
+	printf("bad free: ok\n");
+}
+
 int main(void)
 {
 	test_zero();
@@ -184,5 +255,6 @@ int main(void)
 	test_shrink();
 	test_foreign_align();
 	test_foreign_shrink();
+	test_bad_free();
 	return 0;
 }
