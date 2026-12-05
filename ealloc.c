@@ -5,6 +5,8 @@
 #include <stdint.h>
 #include <errno.h>
 
+#define SHRINK_THOLD 4096
+
 union header {
 	struct {
 		size_t size;
@@ -92,6 +94,30 @@ static void merge_blocks(header_t *header)
 	}
 }
 
+static void shrink(void)
+{
+	if (!tail->s.is_free || tail->s.size < SHRINK_THOLD)
+		return;
+
+	if (block_end(tail) != sbrk(0))
+		return;
+
+	header_t *last = tail;
+	header_t *prev = last->s.prev;
+	intptr_t len = (intptr_t)(sizeof(header_t) + last->s.size);
+
+	if (sbrk(-len) == (void *)-1)
+		return;
+
+	if (prev) {
+		prev->s.next = NULL;
+		tail = prev;
+	} else {
+		head = NULL;
+		tail = NULL;
+	}
+}
+
 void *ealloc(size_t sz)
 {
 	if (!sz) {
@@ -148,4 +174,5 @@ void efree(void *p)
 	merge_blocks(header);
 	if (header->s.prev)
 		merge_blocks(header->s.prev);
+	shrink();
 }

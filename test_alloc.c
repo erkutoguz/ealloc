@@ -1,3 +1,4 @@
+#define _DEFAULT_SOURCE
 #include "ealloc.h"
 
 #include <assert.h>
@@ -5,6 +6,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 static void test_zero(void)
 {
@@ -125,6 +127,23 @@ static void test_merge_prev(void)
 	printf("merge prev: ok\n");
 }
 
+static void test_shrink(void)
+{
+	char *before = sbrk(0);
+	char *a = ealloc(8192);
+	assert(a);
+	efree(a);
+	assert(sbrk(0) == before);
+
+	char *b = ealloc(8192);
+	assert(b);
+	assert((char *)sbrk(0) > before);
+	memset(b, 0xff, 8192);
+
+	efree(b);
+	printf("shrink: ok\n");
+}
+
 int main(void)
 {
 	test_zero();
@@ -135,5 +154,6 @@ int main(void)
 	test_split();
 	test_merge();
 	test_merge_prev();
+	test_shrink();
 	return 0;
 }
