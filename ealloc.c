@@ -136,7 +136,16 @@ static header_t *grow_heap(size_t sz)
 		return NULL;
 	}
 
-	return (header_t *)(p + pad);
+	if ((uintptr_t)p == brk)
+		return (header_t *)(p + pad);
+
+	p = sbrk((intptr_t)(sz + _Alignof(max_align_t) - 1));
+	if (p == (void *)-1) {
+		return NULL;
+	}
+
+	uintptr_t addr = (uintptr_t)p;
+	return (header_t *)(p + (round_16(addr) - addr));
 }
 
 void *ealloc(size_t sz)
