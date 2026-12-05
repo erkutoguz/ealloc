@@ -16,7 +16,6 @@
 union header {
 	struct {
 		size_t size;
-		unsigned is_free;
 		unsigned magic;
 		union header *next;
 		union header *prev;
@@ -43,7 +42,7 @@ static header_t *first_fit(size_t rounded_sz)
 {
 	header_t *curr = head;
 	while (curr) {
-		if (curr->s.is_free && curr->s.size >= rounded_sz) {
+		if (curr->s.magic == MAGIC_FREE && curr->s.size >= rounded_sz) {
 			return curr;
 		}
 		curr = curr->s.next;
@@ -67,7 +66,6 @@ static void split_block(header_t *header, size_t rounded_sz)
 		}
 
 		new->s.size = old_sz - rounded_sz - sizeof(header_t);
-		new->s.is_free = 1;
 		new->s.magic = MAGIC_FREE;
 		new->s.next = next;
 		new->s.prev = header;
@@ -84,11 +82,11 @@ static void *block_end(header_t *header)
 
 static void merge_blocks(header_t *header)
 {
-	if (!header->s.is_free)
+	if (header->s.magic != MAGIC_FREE)
 		return;
 
 	header_t *next = header->s.next;
-	if (next && block_end(header) == next && next->s.is_free) {
+	if (next && block_end(header) == next && next->s.magic == MAGIC_FREE) {
 		header_t *next_next = next->s.next;
 		header->s.size += next->s.size + sizeof(header_t);
 		next->s.magic = 0;
@@ -106,7 +104,7 @@ static void merge_blocks(header_t *header)
 
 static void shrink(void)
 {
-	if (!tail->s.is_free || tail->s.size < SHRINK_THOLD)
+	if (tail->s.magic != MAGIC_FREE || tail->s.size < SHRINK_THOLD)
 		return;
 
 	if (block_end(tail) != sbrk(0))
@@ -161,7 +159,6 @@ void *ealloc(size_t sz)
 	header = first_fit(rounded_sz);
 	if (header) {
 		split_block(header, rounded_sz);
-		header->s.is_free = 0;
 		header->s.magic = MAGIC_USED;
 		pthread_mutex_unlock(&lock);
 		return (void *)(header + 1);
@@ -175,7 +172,6 @@ void *ealloc(size_t sz)
 		return NULL;
 	}
 	header->s.size = rounded_sz;
-	header->s.is_free = 0;
 	header->s.magic = MAGIC_USED;
 	header->s.next = NULL;
 	header->s.prev = NULL;
@@ -219,7 +215,6 @@ void efree(void *p)
 		abort();
 	}
 
-	header->s.is_free = 1;
 	header->s.magic = MAGIC_FREE;
 	merge_blocks(header);
 	if (header->s.prev)
