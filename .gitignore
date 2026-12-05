@@ -1,2 +1,3 @@
 *.o
 test_alloc
+test_thread

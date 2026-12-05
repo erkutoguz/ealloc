@@ -6,7 +6,7 @@ SRCS	= ealloc.c test_alloc.c
 OBJS	= $(SRCS:%.c=%.o)
 BIN	= test_alloc
 
-.PHONY: all clean
+.PHONY: all clean tsan
 
 all: $(BIN)
 
@@ -16,7 +16,12 @@ $(BIN): $(OBJS)
 %.o: %.c ealloc.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
+tsan: ealloc.c test_thread.c ealloc.h
+	$(CC) -std=c11 -O1 -g -Wall -Wextra -Wpedantic -pthread \
+		-fsanitize=thread ealloc.c test_thread.c -o test_thread
+	./test_thread
+
 clean:
-	rm -rf *.o $(BIN)
+	rm -rf *.o $(BIN) test_thread
 
 
