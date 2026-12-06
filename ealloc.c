@@ -31,8 +31,46 @@ union header {
 };
 typedef union header header_t;
 
+struct s_free_blocks {
+	header_t *prev;
+	header_t *next;
+};
+typedef struct s_free_blocks free_blocks;
+
+static header_t *free_head;
+
 static header_t *head, *tail;
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+
+static free_blocks *block(header_t *header)
+{
+	return (free_blocks *)(header + 1);
+}
+
+static void free_push(header_t *header)
+{
+	if (free_head)
+		block(free_head)->prev = header;
+
+	block(header)->next = free_head;
+	block(header)->prev = NULL;
+	free_head = header;
+}
+
+static void free_remove(header_t *header)
+{
+	header_t *prev = block(header)->prev;
+	header_t *next = block(header)->next;
+
+	if (prev) {
+		block(prev)->next = next;
+	} else {
+		free_head = next;
+	}
+	if (next) {
+		block(next)->prev = prev;
+	}
+}
 
 static size_t round_16(size_t sz)
 {
@@ -47,19 +85,19 @@ static size_t round_16(size_t sz)
 
 static header_t *first_fit(size_t rounded_sz)
 {
-	header_t *curr = head;
+	header_t *curr = free_head;
 	while (curr) {
 		if (curr->s.magic == MAGIC_FREE && curr->s.size >= rounded_sz) {
 			return curr;
 		}
-		curr = curr->s.next;
+		curr = block(curr)->next;
 	}
 	return NULL;
 }
 
 static header_t *best_fit(size_t rounded_sz)
 {
-	header_t *curr = head;
+	header_t *curr = free_head;
 	header_t *best = NULL;
 
 	while (curr) {
@@ -71,7 +109,7 @@ static header_t *best_fit(size_t rounded_sz)
 				}
 			}
 		}
-		curr = curr->s.next;
+		curr = block(curr)->next;
 	}
 	return best;
 }
@@ -105,6 +143,7 @@ static void split_block(header_t *header, size_t rounded_sz)
 		new->s.magic = MAGIC_FREE;
 		new->s.next = next;
 		new->s.prev = header;
+		free_push(new);
 		if (next) {
 			next->s.prev = new;
 		}
@@ -125,6 +164,7 @@ static void merge_blocks(header_t *header)
 	if (next && block_end(header) == next && next->s.magic == MAGIC_FREE) {
 		header_t *next_next = next->s.next;
 		header->s.size += next->s.size + sizeof(header_t);
+		free_remove(next);
 		next->s.magic = 0;
 		header->s.next = next_next;
 
@@ -150,8 +190,11 @@ static void shrink(void)
 	header_t *prev = last->s.prev;
 	intptr_t len = (intptr_t)(sizeof(header_t) + last->s.size);
 
-	if (sbrk(-len) == (void *)-1)
+	free_remove(last);
+	if (sbrk(-len) == (void *)-1) {
+		free_push(last);
 		return;
+	}
 
 	if (prev) {
 		prev->s.next = NULL;
@@ -203,6 +246,7 @@ void *ealloc(size_t sz)
 
 	header = find_fit(rounded_sz);
 	if (header) {
+		free_remove(header);
 		split_block(header, rounded_sz);
 		header->s.magic = MAGIC_USED;
 		pthread_mutex_unlock(&lock);
@@ -260,6 +304,7 @@ void efree(void *p)
 		abort();
 	}
 
+	free_push(header);
 	header->s.magic = MAGIC_FREE;
 	merge_blocks(header);
 	if (header->s.prev)

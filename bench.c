@@ -8,7 +8,7 @@
 
 #include "ealloc.h"
 
-#define TEST_CNT 10000000
+#define TEST_CNT 100000000
 #define N_SLOTS 64
 #define MEM_BYTE 4096
 
