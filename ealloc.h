@@ -5,5 +5,6 @@
 
 void *ealloc(size_t);
 void efree(void *);
+void *ecalloc(size_t, size_t);
 
 #endif

@@ -3,6 +3,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 #include <stdint.h>
 #include <errno.h>
@@ -311,4 +312,19 @@ void efree(void *p)
 		merge_blocks(header->s.prev);
 	shrink();
 	pthread_mutex_unlock(&lock);
+}
+
+void *ecalloc(size_t nmemb, size_t sz)
+{
+	if (sz != 0 && nmemb > SIZE_MAX / sz) {
+		errno = ENOMEM;
+		return NULL;
+	}
+
+	void *p = ealloc(sz * nmemb);
+	if (!p)
+		return NULL;
+
+	memset(p, 0, nmemb * sz);
+	return p;
 }
