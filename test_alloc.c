@@ -173,6 +173,31 @@ static void test_foreign_shrink(void)
 	printf("foreign shrink: ok\n");
 }
 
+static void test_calloc(void)
+{
+	assert(ecalloc(0, 8) == NULL);
+	assert(ecalloc(8, 0) == NULL);
+
+	errno = 0;
+	assert(ecalloc(SIZE_MAX / 2, 4) == NULL);
+	assert(errno == ENOMEM);
+
+	char *guard = ealloc(256);
+	assert(guard);
+	char *old = ealloc(256);
+	assert(old);
+	memset(old, 0xff, 256);
+	efree(old);
+
+	unsigned char *p = ecalloc(16, 16);
+	assert(p == (unsigned char *)old);
+	for (int i = 0; i < 256; i++)
+		assert(p[i] == 0);
+
+	efree(p);
+	printf("calloc: ok\n");
+}
+
 static int aborts(void (*fn)(void))
 {
 	pid_t pid = fork();
@@ -255,6 +280,7 @@ int main(void)
 	test_shrink();
 	test_foreign_align();
 	test_foreign_shrink();
+	test_calloc();
 	test_bad_free();
 	return 0;
 }
