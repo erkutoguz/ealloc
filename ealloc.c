@@ -13,6 +13,13 @@
 #define MAGIC_FREE 0xDEAD
 #define MAGIC_USED 0xA110CA7E
 
+#define FIT_FIRST 0
+#define FIT_BEST 1
+
+#ifndef FIT
+#define FIT FIT_FIRST
+#endif
+
 union header {
 	struct {
 		size_t size;
@@ -48,6 +55,35 @@ static header_t *first_fit(size_t rounded_sz)
 		curr = curr->s.next;
 	}
 	return NULL;
+}
+
+static header_t *best_fit(size_t rounded_sz)
+{
+	header_t *curr = head;
+	header_t *best = NULL;
+
+	while (curr) {
+		if (curr->s.magic == MAGIC_FREE && curr->s.size >= rounded_sz) {
+			if (!best || best->s.size > curr->s.size) {
+				best = curr;
+				if (best->s.size == rounded_sz) {
+					return best;
+				}
+			}
+		}
+		curr = curr->s.next;
+	}
+	return best;
+}
+
+static header_t *find_fit(size_t rounded_sz)
+{
+	switch (FIT) {
+	case FIT_BEST:
+		return best_fit(rounded_sz);
+	default:
+		return first_fit(rounded_sz);
+	}
 }
 
 static void split_block(header_t *header, size_t rounded_sz)
@@ -165,7 +201,7 @@ void *ealloc(size_t sz)
 
 	size_t rounded_sz = round_16(sz);
 
-	header = first_fit(rounded_sz);
+	header = find_fit(rounded_sz);
 	if (header) {
 		split_block(header, rounded_sz);
 		header->s.magic = MAGIC_USED;
