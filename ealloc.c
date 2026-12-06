@@ -10,6 +10,8 @@
 #include <pthread.h>
 
 #define SHRINK_THOLD 4096
+#define MAX_REQ_SZ \
+	(INTPTR_MAX - sizeof(header_t) + 2 * (_Alignof(max_align_t) - 1))
 
 #define MAGIC_FREE 0xDEAD
 #define MAGIC_USED 0xA110CA7E
@@ -234,8 +236,7 @@ void *ealloc(size_t sz)
 		return NULL;
 	}
 
-	if (sz >
-	    INTPTR_MAX - (sizeof(header_t) + 2 * (_Alignof(max_align_t) - 1))) {
+	if (sz > MAX_REQ_SZ) {
 		errno = ENOMEM;
 		return NULL;
 	}
@@ -327,4 +328,47 @@ void *ecalloc(size_t nmemb, size_t sz)
 
 	memset(p, 0, nmemb * sz);
 	return p;
+}
+
+void *erealloc(void *p, size_t sz)
+{
+	if (sz == 0) {
+		efree(p);
+		return NULL;
+	}
+
+	if (!p)
+		return ealloc(sz);
+
+	if (sz > MAX_REQ_SZ) {
+		errno = ENOMEM;
+		return NULL;
+	}
+
+	header_t *header = (header_t *)p - 1;
+	size_t rounded_sz = round_16(sz);
+
+	if (rounded_sz <= header->s.size) {
+		pthread_mutex_lock(&lock);
+		split_block(header, rounded_sz);
+		if (header->s.next)
+			merge_blocks(header->s.next);
+		shrink();
+		pthread_mutex_unlock(&lock);
+		return header + 1;
+	}
+
+	void *new = ealloc(sz);
+	if (!new)
+		return NULL;
+
+	char *dst = new;
+	char *src = p;
+
+	for (size_t i = 0; i < header->s.size; ++i) {
+		dst[i] = src[i];
+	}
+
+	efree(p);
+	return new;
 }

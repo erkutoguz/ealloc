@@ -198,6 +198,59 @@ static void test_calloc(void)
 	printf("calloc: ok\n");
 }
 
+static void test_realloc(void)
+{
+	char *p = erealloc(NULL, 64);
+	assert(p);
+	efree(p);
+
+	char *guard = ealloc(256);
+	assert(guard);
+	char *a = ealloc(256);
+	assert(a);
+	memset(a, 0xab, 256);
+
+	char *b = erealloc(a, 1024);
+	assert(b);
+	for (int i = 0; i < 256; i++)
+		assert((unsigned char)b[i] == 0xab);
+
+	char *c = erealloc(b, 64);
+	assert(c == b);
+	for (int i = 0; i < 64; i++)
+		assert((unsigned char)c[i] == 0xab);
+
+	errno = 0;
+	assert(erealloc(c, SIZE_MAX) == NULL);
+	assert(errno == ENOMEM);
+	assert((unsigned char)c[0] == 0xab);
+
+	assert(erealloc(c, 0) == NULL);
+	printf("realloc: ok\n");
+}
+
+static void test_realloc_merge(void)
+{
+	char *guard = ealloc(1024);
+	assert(guard);
+	char *a = ealloc(1024);
+	char *b = ealloc(512);
+	char *guard2 = ealloc(64);
+	assert(a && b && guard2);
+	efree(b);
+
+	char *c = erealloc(a, 64);
+	assert(c == a);
+
+	char *d = ealloc(1024 - 64 - 32 + 32 + 512);
+	assert(d == a + 64 + 32);
+
+	efree(d);
+	efree(c);
+	efree(guard2);
+	printf("realloc merge: ok\n");
+}
+
 static int aborts(void (*fn)(void))
 {
 	pid_t pid = fork();
@@ -281,6 +334,8 @@ int main(void)
 	test_foreign_align();
 	test_foreign_shrink();
 	test_calloc();
+	test_realloc();
+	test_realloc_merge();
 	test_bad_free();
 	return 0;
 }
