@@ -1,32 +1,39 @@
 CC	= gcc
-CFLAGS	= -std=c11 -O0 -g -Wall -Wextra -Wpedantic -pthread -fsanitize=address,undefined
+COMMON	= -std=c11 -Wall -Wextra -Wpedantic -pthread
+CFLAGS	= $(COMMON) -O0 -g -fsanitize=address,undefined
 LDFLAGS	= -fsanitize=address,undefined -pthread
 
-SRCS	= ealloc.c test_alloc.c
-OBJS	= $(SRCS:%.c=%.o)
 BIN	= test_alloc
+OBJS	= ealloc.o test_alloc.o
 
-.PHONY: all clean tsan
+.PHONY: all test tsan bench clean
 
 all: $(BIN)
 
+test: $(BIN)
+	./$(BIN)
+
 $(BIN): $(OBJS)
-	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)
+	$(CC) $^ -o $@ $(LDFLAGS)
 
 %.o: %.c ealloc.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
-tsan: ealloc.c test_thread.c ealloc.h
-	$(CC) -std=c11 -O1 -g -Wall -Wextra -Wpedantic -pthread \
-		-fsanitize=thread ealloc.c test_thread.c -o test_thread
+test_thread: ealloc.c test_thread.c ealloc.h
+	$(CC) $(COMMON) -O1 -g -fsanitize=thread ealloc.c test_thread.c -o $@
+
+tsan: test_thread
 	./test_thread
 
-bench: ealloc.c bench.c ealloc.h
-	$(CC) -std=c11 -O2 -Wall -Wextra -Wpedantic -pthread \
-		ealloc.c bench.c -o bench
-	./bench
-	
+bench_first: ealloc.c bench.c ealloc.h
+	$(CC) $(COMMON) -O2 ealloc.c bench.c -o $@
+
+bench_best: ealloc.c bench.c ealloc.h
+	$(CC) $(COMMON) -O2 -DFIT=FIT_BEST ealloc.c bench.c -o $@
+
+bench: bench_first bench_best
+	./bench_first
+	./bench_best
+
 clean:
-	rm -rf *.o $(BIN) test_thread bench
-
-
+	rm -f *.o $(BIN) test_thread bench_first bench_best

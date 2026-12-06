@@ -1,4 +1,5 @@
 *.o
 test_alloc
 test_thread
-bench
+bench_first
+bench_best
