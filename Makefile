@@ -21,7 +21,12 @@ tsan: ealloc.c test_thread.c ealloc.h
 		-fsanitize=thread ealloc.c test_thread.c -o test_thread
 	./test_thread
 
+bench: ealloc.c bench.c ealloc.h
+	$(CC) -std=c11 -O2 -Wall -Wextra -Wpedantic -pthread \
+		ealloc.c bench.c -o bench
+	./bench
+	
 clean:
-	rm -rf *.o $(BIN) test_thread
+	rm -rf *.o $(BIN) test_thread bench
 
 
