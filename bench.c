@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "ealloc.h"
 
@@ -21,6 +22,10 @@ static double now(void)
 static void work(void)
 {
 	void *slot[N_SLOTS] = { 0 };
+	size_t sizes[N_SLOTS] = { 0 };
+	size_t live = 0, peak_live = 0, peak_heap = 0;
+	char *start = sbrk(0);
+
 	unsigned seed = 19;
 	double t1 = now();
 
@@ -30,12 +35,22 @@ static void work(void)
 
 		if (slot[k] == NULL) {
 			slot[k] = ealloc(n);
-			if (slot[k])
+			if (slot[k]) {
 				memset(slot[k], 0, n);
+				sizes[k] = n;
+				live += n;
+			}
 		} else {
 			efree(slot[k]);
 			slot[k] = NULL;
+			live -= sizes[k];
 		}
+
+		size_t heap = (char *)sbrk(0) - start;
+		if (live > peak_live)
+			peak_live = live;
+		if (heap > peak_heap)
+			peak_heap = heap;
 	}
 
 	double t2 = now();
@@ -47,6 +62,7 @@ static void work(void)
 	}
 
 	printf("%d ops took %lf sec\n", TEST_CNT, (t2 - t1));
+	printf("utilization: %.4f%%\n", 100.0 * peak_live / peak_heap);
 }
 
 int main(void)
