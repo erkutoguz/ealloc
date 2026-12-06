@@ -3,3 +3,4 @@ test_alloc
 test_thread
 bench_first
 bench_best
+libealloc.so

@@ -35,5 +35,8 @@ bench: bench_first bench_best
 	./bench_first
 	./bench_best
 
+libealloc.so: ealloc.c preload.c ealloc.h
+	$(CC) $(COMMON) -O2 -fPIC -shared ealloc.c preload.c -o $@
+
 clean:
-	rm -f *.o $(BIN) test_thread bench_first bench_best
+	rm -f *.o $(BIN) test_thread bench_first bench_best libealloc.so
